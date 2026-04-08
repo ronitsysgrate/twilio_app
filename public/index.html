@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Web Dialer</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f4f4f5;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .card {
+      background: #fff;
+      border-radius: 16px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.08);
+      width: 320px;
+      overflow: hidden;
+    }
+
+    /* ── Banner ──────────────────────────────────────────── */
+    .banner {
+      padding: 13px 20px;
+      font-size: 14px;
+      font-weight: 600;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .banner.show      { display: flex; }
+    .banner.calling   { background: #fffbeb; color: #b45309; }
+    .banner.connected { background: #f0fdf4; color: #15803d; }
+    .banner.ended     { background: #f0fdf4; color: #15803d; }
+    .banner.failed    { background: #fef2f2; color: #b91c1c; }
+
+    .banner-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .banner.calling   .banner-dot { background: #f59e0b; animation: blink 0.8s infinite; }
+    .banner.connected .banner-dot { background: #22c55e; animation: blink 1.5s infinite; }
+    .banner.ended     .banner-dot { background: #22c55e; }
+    .banner.failed    .banner-dot { background: #ef4444; }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; } 50% { opacity: 0.3; }
+    }
+
+    /* ── Number input ────────────────────────────────────── */
+    .top { padding: 24px 20px 16px; border-bottom: 1px solid #f0f0f0; }
+
+    .label {
+      font-size: 11px; font-weight: 500; color: #a1a1aa;
+      letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 8px;
+    }
+
+    .number-row { display: flex; align-items: center; gap: 8px; }
+
+    input {
+      flex: 1; border: none; outline: none;
+      font-size: 26px; font-weight: 600; color: #18181b;
+      letter-spacing: 1px; background: transparent;
+    }
+    input::placeholder { color: #d4d4d8; }
+
+    .btn-del {
+      background: none; border: none; cursor: pointer;
+      font-size: 18px; color: #a1a1aa;
+      padding: 4px 6px; border-radius: 6px; display: none;
+    }
+    .btn-del:hover { background: #f4f4f5; color: #ef4444; }
+    .btn-del.show  { display: block; }
+
+    .timer {
+      margin-top: 6px; font-size: 13px; color: #22c55e;
+      font-variant-numeric: tabular-nums; letter-spacing: 0.05em; min-height: 20px;
+    }
+
+    /* ── Dialpad ─────────────────────────────────────────── */
+    .dialpad { display: grid; grid-template-columns: repeat(3, 1fr); }
+
+    .key {
+      border: none; background: none; cursor: pointer;
+      padding: 16px 8px;
+      display: flex; flex-direction: column; align-items: center; gap: 1px;
+      border-right: 1px solid #f0f0f0; border-bottom: 1px solid #f0f0f0;
+      transition: background 0.1s;
+    }
+    .key:hover  { background: #fafafa; }
+    .key:active { background: #f4f4f5; }
+    .key:nth-child(3n) { border-right: none; }
+
+    .key-num { font-size: 20px; font-weight: 600; color: #18181b; }
+    .key-sub { font-size: 9px; letter-spacing: 0.1em; color: #a1a1aa; text-transform: uppercase; min-height: 12px; }
+
+    /* ── Controls ────────────────────────────────────────── */
+    .controls { padding: 16px 20px 20px; display: flex; gap: 10px; }
+
+    .btn-call {
+      flex: 1; padding: 14px; border-radius: 10px;
+      border: none; cursor: pointer;
+      font-size: 15px; font-weight: 600; transition: background 0.15s;
+    }
+    .btn-call.call   { background: #22c55e; color: #fff; }
+    .btn-call.hangup { background: #ef4444; color: #fff; }
+    .btn-call.call:hover   { background: #16a34a; }
+    .btn-call.hangup:hover { background: #dc2626; }
+    .btn-call:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .btn-mute {
+      width: 50px; height: 50px; border-radius: 10px;
+      border: 1px solid #e4e4e7; background: #fafafa;
+      cursor: pointer; font-size: 18px;
+      display: flex; align-items: center; justify-content: center;
+      transition: all 0.15s;
+    }
+    .btn-mute:hover  { border-color: #a1a1aa; }
+    .btn-mute.muted  { background: #fef2f2; border-color: #fca5a5; }
+    .btn-mute:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    /* ── Device status ───────────────────────────────────── */
+    .device-status {
+      display: flex; align-items: center; gap: 5px;
+      padding: 10px 16px; font-size: 11px; color: #a1a1aa;
+      justify-content: flex-end;
+    }
+    .device-dot { width: 6px; height: 6px; border-radius: 50%; background: #d4d4d8; }
+    .device-dot.ready { background: #22c55e; }
+    .device-dot.error { background: #ef4444; }
+
+    /* ── Trial notice ────────────────────────────────────── */
+    .trial-notice {
+      background: #fffbeb; border-top: 1px solid #fde68a;
+      padding: 10px 16px; font-size: 11px; color: #92400e;
+      text-align: center; line-height: 1.6;
+    }
+    .trial-notice a { color: #b45309; }
+  </style>
+</head>
+<body>
+
+<div class="card">
+
+  <!-- Device status indicator -->
+  <div class="device-status">
+    <div class="device-dot" id="deviceDot"></div>
+    <span id="deviceLabel">Connecting…</span>
+  </div>
+
+  <!-- Call status banner -->
+  <div class="banner" id="banner">
+    <div class="banner-dot"></div>
+    <span id="bannerText"></span>
+  </div>
+
+  <!-- Number input -->
+  <div class="top">
+    <div class="label">Phone Number</div>
+    <div class="number-row">
+      <input
+        type="tel"
+        id="number"
+        placeholder="+91 XXXXX XXXXX"
+        autocomplete="off"
+        oninput="onInput()"
+      />
+      <button class="btn-del" id="btnDel" onclick="delChar()">⌫</button>
+    </div>
+    <div class="timer" id="timer"></div>
+  </div>
+
+  <!-- Dialpad -->
+  <div class="dialpad">
+    <button class="key" onclick="press('1')"><span class="key-num">1</span><span class="key-sub"> </span></button>
+    <button class="key" onclick="press('2')"><span class="key-num">2</span><span class="key-sub">abc</span></button>
+    <button class="key" onclick="press('3')"><span class="key-num">3</span><span class="key-sub">def</span></button>
+    <button class="key" onclick="press('4')"><span class="key-num">4</span><span class="key-sub">ghi</span></button>
+    <button class="key" onclick="press('5')"><span class="key-num">5</span><span class="key-sub">jkl</span></button>
+    <button class="key" onclick="press('6')"><span class="key-num">6</span><span class="key-sub">mno</span></button>
+    <button class="key" onclick="press('7')"><span class="key-num">7</span><span class="key-sub">pqrs</span></button>
+    <button class="key" onclick="press('8')"><span class="key-num">8</span><span class="key-sub">tuv</span></button>
+    <button class="key" onclick="press('9')"><span class="key-num">9</span><span class="key-sub">wxyz</span></button>
+    <button class="key" onclick="press('*')"><span class="key-num">*</span><span class="key-sub"> </span></button>
+    <button class="key" onclick="press('0')"><span class="key-num">0</span><span class="key-sub">+</span></button>
+    <button class="key" onclick="press('#')"><span class="key-num">#</span><span class="key-sub"> </span></button>
+  </div>
+
+  <!-- Mute + Call buttons -->
+  <div class="controls">
+    <button class="btn-mute" id="btnMute" onclick="toggleMute()" disabled title="Mute">🎤</button>
+    <button class="btn-call call" id="btnCall" onclick="makeCall()" disabled>📞  Call</button>
+  </div>
+
+  <!-- Trial reminder -->
+  <div class="trial-notice">
+    ⚠️ Trial: only <a href="https://console.twilio.com/us1/develop/phone-numbers/verified-caller-ids" target="_blank">verified numbers</a> can be called.
+  </div>
+
+</div>
+
+<!-- Twilio Voice SDK — served from your own public/ folder -->
+<script src="twilio.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
